@@ -30,14 +30,16 @@
   (tag Push261013, SHA in pins.env). Only `usr/bin/opencode` is extracted
   and bundled as the server binary. The in-app updater tracks newer
   releases at runtime via tags.atom + SHA256SUMS.txt (see ServerService).
-- Web UI snapshot from https://beta.opencode.ai (mirror + hash manifest in
-  webui/MANIFEST.sha256). Upstream is a moving target: the manifest pins
-  the exact snapshot; fetch fails loudly on drift.
+- Web UI embedded in the matching upstream OpenCode 2.0.27 npm CLI package
+  (`@opencode/cli-windows-x64@2.0.27`; URL + SHA in pins.env). The old
+  beta.opencode.ai host is retired; the package embeds the exact 2.0.27 web
+  app archive, extracted deterministically and verified file-by-file against
+  webui/MANIFEST.sha256. Any mismatch fails loudly.
 - Android SDK platform android-28 (`platforms;android-28` via sdkmanager)
   for android.jar. Toolchain (aapt2, apksigner, dx/d8, javac, cargo) comes
   from PATH or ANDROID_HOME on any Linux; where these ship as system
   packages, install them that way (`pkg install aapt2 dx apksigner
-  openjdk-17 python git zip unzip curl rust` covers it). Only the PTY
+  openjdk-17 python nodejs tar git zip unzip curl rust` covers it). Only the PTY
   bridge needs an NDK when the host is not aarch64-Android (auto-detected).
 
 ## Vendored snapshot (no stable download URL found)

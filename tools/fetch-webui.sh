@@ -1,20 +1,34 @@
 #!/usr/bin/env bash
-# Fetch + verify the web UI snapshot, apply our patches and overlays.
+# Fetch + verify the web UI archive (from the pinned upstream CLI package),
+# apply our patches and overlays.
 # Output: $REPO/build/www/{...patched tree...} and build/www.zip
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 BASE="$REPO/build/www"
-UA='Mozilla/5.0 (Linux; Android 16; CPH2727) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
+DL="$REPO/download"
+# shellcheck disable=SC1091
+. "$REPO/third-party/pins.env"
 rm -rf "$BASE"
-mkdir -p "$BASE"
+mkdir -p "$BASE" "$DL"
 
-echo "== fetch upstream base (3 crawl phases) =="
-curl -sL -m 60 -A "$UA" -e 'https://beta.opencode.ai/' \
-    'https://beta.opencode.ai/' -o "$BASE/index.html"
-[ -s "$BASE/index.html" ] || { echo "index.html empty, aborting" >&2; exit 1; }
-python3 "$REPO/webui/tools/mirror.py" "$BASE"
-python3 "$REPO/webui/tools/mirror2.py" "$BASE"
-python3 "$REPO/webui/tools/crawl3.py" "$BASE"
+echo "== fetch upstream web UI package =="
+pkg="$DL/$(basename "$WEBUI_PKG_URL")"
+if [ -f "$pkg" ] && [ "$(sha256sum "$pkg" | awk '{print $1}')" = "$WEBUI_PKG_SHA256" ]; then
+    echo "cached: $(basename "$pkg")"
+else
+    rm -f "$pkg" "$pkg.tmp"
+    echo "fetch: $WEBUI_PKG_URL"
+    curl -fsSL --retry 3 --retry-delay 2 --max-time 900 \
+        -o "$pkg.tmp" "$WEBUI_PKG_URL"
+    mv "$pkg.tmp" "$pkg"
+fi
+echo "$WEBUI_PKG_SHA256  $pkg" | sha256sum -c -
+
+echo "== extract embedded web UI archive =="
+EX="$DL/webui-pkg"
+rm -rf "$EX" && mkdir -p "$EX"
+tar -xzf "$pkg" -C "$EX" package/bin/opencode.exe
+node "$REPO/webui/tools/extract-webui.mjs" "$EX/package/bin/opencode.exe" "$BASE"
 
 echo "== verify snapshot hashes =="
 cd "$BASE"
@@ -22,7 +36,7 @@ while read -r want rel; do
     [ -n "$want" ] || continue
     got="$(sha256sum "$rel" | awk '{print $1}')"
     if [ "$got" != "$want" ]; then
-        echo "HASH DRIFT (upstream redeployed?): $rel" >&2
+        echo "HASH DRIFT (pinned web UI archive changed?): $rel" >&2
         echo "got=$got want=$want" >&2
         exit 1
     fi

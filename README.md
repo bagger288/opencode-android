@@ -15,8 +15,8 @@ App identity: name `OpenCode`, package `com.opencode`. Version comes from
   shim (see below), built from source by `tools/build-native.sh`.
 - `webui/overlays/` — our web additions: `mobile.css`, `mobile.js`,
   `enter-newline.js`, `loader.html`, `oc-mobile/changelog-empty-01.json`.
-- `webui/tools/` — mirror crawler + deterministic patch script.
-- `webui/MANIFEST.sha256` — pinned upstream snapshot (1895 files).
+- `webui/tools/` — archive extractor + deterministic patch script.
+- `webui/MANIFEST.sha256` — pinned upstream snapshot (1690 files).
 - `rust/bun-pty` — submodule (sursaone/bun-pty, pinned commit in
   `.gitmodules`); `rust/bun-pty.patch` + `rust/stub-serial/` + `rust/Cargo.lock`
   are ours and make it build for bionic/Android.
@@ -33,7 +33,7 @@ App identity: name `OpenCode`, package `com.opencode`. Version comes from
 Any modern Linux, x86_64 or aarch64 — including on-device Linux
 environments such as Termux on Android:
 
-- `bash curl git python3 zip unzip sha256sum dpkg-deb`
+- `bash curl git python3 nodejs tar zip unzip sha256sum dpkg-deb`
 - JDK 17+ (`javac`, `keytool`)
 - `cargo` + `rustc` (rustup recommended; distro packages work too)
 - Android tools: `aapt2`, `apksigner`, and `dx` or `d8` — from `PATH`

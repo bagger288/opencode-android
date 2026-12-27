@@ -119,6 +119,7 @@ jobs:
           path: |
             download/*.apk
             download/*.deb
+            download/*.tgz
           key: downloads-${{ runner.os }}-${{ hashFiles('third-party/pins.env') }}
           restore-keys: |
             downloads-${{ runner.os }}-
@@ -136,7 +137,7 @@ jobs:
           path: |
             build/www.zip
             build/loader.html
-          key: webui-${{ runner.os }}-${{ hashFiles('webui/MANIFEST.sha256', 'webui/overlays/**', 'webui/tools/patch-webui.py', 'webui/tools/mirror.py', 'webui/tools/mirror2.py', 'webui/tools/crawl3.py', 'tools/fetch-webui.sh') }}
+          key: webui-${{ runner.os }}-${{ hashFiles('webui/MANIFEST.sha256', 'webui/overlays/**', 'webui/tools/**', 'third-party/pins.env', 'tools/fetch-webui.sh') }}
 
       - name: Cache debug signing keystore
         uses: actions/cache@v4
