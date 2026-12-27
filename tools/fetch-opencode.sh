@@ -10,9 +10,10 @@ mkdir -p "$DL" "$OUT"
 
 url="$OPENCODE_RELEASE_BASE/$OPENCODE_TAG/$OPENCODE_ASSET"
 dest="$DL/$OPENCODE_ASSET"
-if [ -f "$dest" ]; then
+if [ -f "$dest" ] && [ "$(sha256sum "$dest" | awk '{print $1}')" = "$OPENCODE_DEB_SHA256" ]; then
     echo "cached: $OPENCODE_ASSET"
 else
+    rm -f "$dest" "$dest.tmp"
     echo "fetch: $url"
     curl -fsSL -C - --max-time 900 --speed-limit 1000 --speed-time 60 -o "$dest.tmp" "$url"
     mv "$dest.tmp" "$dest"

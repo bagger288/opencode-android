@@ -1,0 +1,232 @@
+name: Build APK
+
+on:
+  push:
+    branches: ["main"]
+    paths-ignore:
+      - "site/**"
+      - "index.html"
+      - "sitemap.xml"
+      - "social-share.png"
+      - "google*.html"
+      - "README.md"
+      - "LICENSE"
+      - ".github/workflows/static.yml"
+  pull_request:
+    paths-ignore:
+      - "site/**"
+      - "index.html"
+      - "sitemap.xml"
+      - "social-share.png"
+      - "google*.html"
+      - "README.md"
+      - "LICENSE"
+      - ".github/workflows/static.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  apk:
+    name: Build OpenCode APK (arm64-v8a)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install missing Linux packages
+        run: |
+          set -euo pipefail
+          missing=()
+          command -v clang >/dev/null 2>&1 || missing+=(clang)
+          command -v zip >/dev/null 2>&1 || missing+=(zip)
+          command -v unzip >/dev/null 2>&1 || missing+=(unzip)
+          command -v dpkg-deb >/dev/null 2>&1 || missing+=(dpkg)
+          if [ "${#missing[@]}" -gt 0 ]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends "${missing[@]}"
+          else
+            echo "All required host packages are already present"
+          fi
+
+      - name: Ensure Rust toolchain
+        run: |
+          set -euo pipefail
+          if ! command -v rustup >/dev/null 2>&1 || ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+              | sh -s -- -y --profile minimal --default-toolchain stable
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustc --version
+          cargo --version
+
+      - name: Resolve Android SDK and NDK
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          if [ ! -d "$SDK" ]; then
+            echo "Android SDK not found (ANDROID_HOME=$SDK)" >&2
+            exit 1
+          fi
+          NDK=""
+          if [ -d "$SDK/ndk" ]; then
+            NDK="$(find "$SDK/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1 || true)"
+          fi
+          if [ -z "$NDK" ] && [ -d "$SDK/ndk-bundle" ]; then
+            NDK="$SDK/ndk-bundle"
+          fi
+          LINKER="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang"
+          if [ -z "$NDK" ] || [ ! -x "$LINKER" ]; then
+            echo "Android NDK with API 28 linker not found under $SDK/ndk" >&2
+            exit 1
+          fi
+          echo "Android SDK: $SDK"
+          echo "Android NDK: $NDK"
+          {
+            echo "ANDROID_HOME=$SDK"
+            echo "ANDROID_SDK_ROOT=$SDK"
+            echo "ANDROID_NDK_HOME=$NDK"
+            echo "ANDROID_NDK_ROOT=$NDK"
+          } >> "$GITHUB_ENV"
+
+      - name: Read Rust version for cache key
+        id: rust-version
+        run: echo "key=$(rustc --version | tr ' ' '-')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pinned downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            download/*.apk
+            download/*.deb
+          key: downloads-${{ runner.os }}-${{ hashFiles('third-party/pins.env') }}
+          restore-keys: |
+            downloads-${{ runner.os }}-
+
+      - name: Cache Android platform jar
+        uses: actions/cache@v4
+        with:
+          path: build/android.jar
+          key: android-jar-${{ runner.os }}-${{ hashFiles('tools/fetch-sdk.sh', 'third-party/pins.env') }}
+
+      - name: Cache built web UI bundle
+        id: webui-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/www.zip
+            build/loader.html
+          key: webui-${{ runner.os }}-${{ hashFiles('webui/MANIFEST.sha256', 'webui/overlays/**', 'webui/tools/patch-webui.py', 'webui/tools/mirror.py', 'webui/tools/mirror2.py', 'webui/tools/crawl3.py', 'tools/fetch-webui.sh') }}
+
+      - name: Cache debug signing keystore
+        uses: actions/cache@v4
+        with:
+          path: build/keys
+          key: debug-keystore-${{ runner.os }}-v1
+
+      - name: Cache Rust dependencies and target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.rustup/toolchains/*/lib/rustlib/aarch64-linux-android
+            rust/bun-pty/rust-pty/target
+          key: rust-${{ runner.os }}-${{ steps.rust-version.outputs.key }}-${{ hashFiles('rust/Cargo.lock', 'rust/bun-pty.patch', 'rust/stub-serial/**', 'third-party/pins.env', 'tools/build-pty.sh') }}
+          restore-keys: |
+            rust-${{ runner.os }}-${{ steps.rust-version.outputs.key }}-
+
+      - name: "Stage 1/6: verify build host"
+        run: bash tools/check-host.sh
+
+      - name: "Stage 2/6: fetch pinned Termux and OpenCode blobs"
+        run: |
+          set -euo pipefail
+          bash tools/fetch-termux.sh
+          bash tools/fetch-opencode.sh
+
+      - name: "Stage 3/6: fetch Android platform jar"
+        run: bash tools/fetch-sdk.sh
+
+      - name: "Stage 4/6: fetch web UI snapshot"
+        if: steps.webui-cache.outputs.cache-hit != 'true'
+        run: bash tools/fetch-webui.sh
+
+      - name: Verify staged inputs
+        run: |
+          set -euo pipefail
+          for f in build/bootstrap-clean.zip build/www.zip build/loader.html \
+                   build/android.jar build/opencode-2.0.27; do
+            [ -s "$f" ] || { echo "missing staged input: $f" >&2; exit 1; }
+          done
+          echo "All staged inputs present"
+
+      - name: "Stage 5/6: build native compatibility shim and PTY bridge"
+        run: |
+          set -euo pipefail
+          NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          CC="$NDK_BIN/aarch64-linux-android28-clang" bash tools/build-native.sh
+          bash tools/build-pty.sh
+
+      - name: "Stage 6/6: assemble and sign APK"
+        run: bash tools/build.sh
+
+      - name: Verify APK and compute checksum
+        run: |
+          set -euo pipefail
+          APK="$(ls -1 build/OpenCode-*.apk | head -n 1)"
+          for entry in classes.dex assets/bootstrap.zip assets/www.zip \
+                       lib/arm64-v8a/libopencode.so lib/arm64-v8a/libproot.so \
+                       lib/arm64-v8a/libopentui.so; do
+            unzip -Z1 "$APK" | grep -Fxq "$entry" \
+              || { echo "missing in APK: $entry" >&2; exit 1; }
+          done
+          (cd build && sha256sum "$(basename "$APK")" > OpenCode.sha256)
+          cat build/OpenCode.sha256
+
+      - name: Write build summary
+        run: |
+          set -euo pipefail
+          APK="$(ls -1 build/OpenCode-*.apk | head -n 1)"
+          SHA="$(awk '{print $1}' build/OpenCode.sha256)"
+          SIZE="$(du -h "$APK" | cut -f1)"
+          {
+            echo "### OpenCode APK built"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Artifact | \`$(basename "$APK")\` |"
+            echo "| Size | $SIZE |"
+            echo "| SHA256 | \`$SHA\` |"
+            echo "| Commit | \`$GITHUB_SHA\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenCode-apk-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            build/OpenCode-*.apk
+            build/OpenCode.sha256
+          if-no-files-found: error
+          retention-days: 30

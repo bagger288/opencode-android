@@ -4,6 +4,18 @@
 # as Termux. Fails loudly with hints.
 set -uo pipefail
 MISS=0
+find_sdk_tool() { # tool name; mirrors tools/build.sh lookup
+    local name="$1" home best
+    for home in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" "$HOME/Android/Sdk" /opt/android-sdk /usr/lib/android-sdk; do
+        [ -n "$home" ] || continue
+        best="$(ls -d "$home"/build-tools/*/ 2>/dev/null | sort -V | tail -n 1)"
+        if [ -n "$best" ] && [ -x "$best$name" ]; then
+            echo "$best$name"
+            return 0
+        fi
+    done
+    return 1
+}
 need() { # command, install hint
     if command -v "$1" >/dev/null 2>&1; then
         echo "ok: $1 ($($1 --version 2>/dev/null | head -n 1))"

@@ -1117,7 +1117,16 @@ public class ServerService extends Service {
     private void extractWwwOnce() throws IOException {
         File www = new File(files(), "www");
         File marker = new File(www, ".apkbuild");
-        String build = "19";
+        // Tie the marker to the APK version so every update re-extracts the
+        // web UI. A fixed marker silently kept the previous release's
+        // www/ (old _assets bundles) after the bundled snapshot changed.
+        String build = "20";
+        try {
+            build = String.valueOf(getPackageManager()
+                    .getPackageInfo(getPackageName(), 0).versionCode);
+        } catch (Exception e) {
+            Log.w(TAG, "versionCode unavailable, using fallback www marker", e);
+        }
         if (marker.isFile()) {
             // Best effort: re-extract when the marker differs.
             try {
