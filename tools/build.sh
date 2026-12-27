@@ -75,11 +75,13 @@ mkdir -p "$ASSETS/tools/bin" "$ASSETS/tools/lib" "$ASSETS/tools/libexec/proot"
 cp "$REPO/build/stage-tools/bin/proot" "$ASSETS/tools/bin/"
 cp "$REPO/build/stage-tools/libexec/proot/loader" "$ASSETS/tools/libexec/proot/"
 cp "$REPO/build/stage-tools/libexec/proot/loader32" "$ASSETS/tools/libexec/proot/"
-cp "$REPO/build/stage-tools/lib/libtalloc.so.2.5.0" \
+TALLOC_SRC="$(find "$REPO/build/stage-tools/lib" -maxdepth 1 -name 'libtalloc.so.2.*' -type f | head -n 1)"
+[ -n "$TALLOC_SRC" ] || { echo "missing staged libtalloc" >&2; exit 1; }
+cp "$TALLOC_SRC" \
    "$REPO/build/stage-tools/lib/libandroid-shmem.so" \
    "$REPO/build/stage-tools/lib/libopentui.so" \
    "$ASSETS/tools/lib/"
-ln -sf libtalloc.so.2.5.0 "$ASSETS/tools/lib/libtalloc.so.2"
+ln -sf "$(basename "$TALLOC_SRC")" "$ASSETS/tools/lib/libtalloc.so.2"
 cp "$REPO/build/librust_pty_arm64.so" "$ASSETS/tools/lib/"
 # Interposes close_range(2), which Android's seccomp policy traps for this
 # app and which otherwise kills the server with SIGSYS at startup.

@@ -63,14 +63,17 @@ dpkg-deb -x "$(basename "$TERMUX_DEB_SHMEM")" shmem-ex/
 cp proot-ex/data/data/com.termux/files/usr/bin/proot "$OUT/stage-tools/bin/proot"
 cp proot-ex/data/data/com.termux/files/usr/libexec/proot/loader "$OUT/stage-tools/libexec/proot/"
 cp proot-ex/data/data/com.termux/files/usr/libexec/proot/loader32 "$OUT/stage-tools/libexec/proot/"
-cp talloc-ex/data/data/com.termux/files/usr/lib/libtalloc.so.2.5.0 "$OUT/stage-tools/lib/"
-ln -sf libtalloc.so.2.5.0 "$OUT/stage-tools/lib/libtalloc.so.2"
+talloc_file="$(find talloc-ex/data/data/com.termux/files/usr/lib -maxdepth 1 -name 'libtalloc.so.2.*' -type f | head -n 1)"
+[ -n "$talloc_file" ] || { echo "libtalloc.so.2.* missing in talloc deb" >&2; exit 1; }
+talloc_name="$(basename "$talloc_file")"
+cp "$talloc_file" "$OUT/stage-tools/lib/$talloc_name"
+ln -sf "$talloc_name" "$OUT/stage-tools/lib/libtalloc.so.2"
 cp shmem-ex/data/data/com.termux/files/usr/lib/libandroid-shmem.so "$OUT/stage-tools/lib/"
 cp "$REPO/third-party/libopentui.so" "$OUT/stage-tools/lib/libopentui.so"
 (cd "$REPO/third-party" && sha256sum -c libopentui.so.sha256) || exit 1
 # hash record of everything staged from downloads
 sha256sum "$OUT/stage-tools/bin/proot" \
-    "$OUT/stage-tools/lib/libtalloc.so.2.5.0" \
+    "$OUT/stage-tools/lib/$talloc_name" \
     "$OUT/stage-tools/lib/libandroid-shmem.so" \
     "$OUT/stage-tools/lib/libopentui.so" | tee "$OUT/stage-tools/SHA256SUMS"
 chmod 755 "$OUT/stage-tools/bin/"* 2>/dev/null || true

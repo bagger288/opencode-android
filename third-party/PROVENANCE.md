@@ -23,7 +23,7 @@
   Android's ZipInputStream accepts it; entries, order, bytes, modes
   unchanged — verified entry-by-entry).
 - Termux system debs from packages.termux.dev (exact pool paths + SHAs in
-  pins.env): proot 5.1.107.96, libtalloc 2.5.0, libandroid-shmem 0.7.
+  pins.env): proot 5.1.107.106, libtalloc 2.6.0, libandroid-shmem 0.7.
   Only the listed files are extracted (proot binary + loader, the two
   loader libs).
 - OpenCode server `opencode_2.0.27_aarch64.deb` from Hope2333/opencode-termux
@@ -84,8 +84,8 @@ bundled third-party parts regardless of that choice:
   but distributing their binaries obliges a source offer: use the exact
   package versions below to find the corresponding sources in
   https://github.com/termux/termux-packages.
-- Pinned Termux package versions in this build: proot 5.1.107.96,
-  libtalloc 2.5.0, libandroid-shmem 0.7, bash 5.3.20, readline 8.3.6,
+- Pinned Termux package versions in this build: proot 5.1.107.106,
+  libtalloc 2.6.0, libandroid-shmem 0.7, bash 5.3.20, readline 8.3.6,
   ncurses 6.6.x, coreutils 9.12, dash 0.5.13.5.
 
 Trademark note: "OpenCode" and the logo belong to the upstream project.

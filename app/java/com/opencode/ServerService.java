@@ -312,8 +312,8 @@ public class ServerService extends Service {
                 break;
             }
         }
-        // libtalloc is version-pinned by filename upstream (2.5.0 today,
-        // newer after upgrades): only its soname link must resolve.
+        // libtalloc's real filename changes with upstream releases
+        // (2.6.0 today, newer after upgrades): only its soname link must resolve.
         if (!healthyLink(new File(usr, "lib/libtalloc.so.2"))) {
             healOneLink(new File(usr, "lib"), "libtalloc.so.2");
             if (!healthyLink(new File(usr, "lib/libtalloc.so.2"))) {
