@@ -57,7 +57,8 @@ python3 "$REPO/webui/tools/patch-webui.py" "$BASE"
 
 echo "== apply overlays =="
 cp "$REPO/webui/overlays/mobile.css" "$REPO/webui/overlays/mobile.js" \
-   "$REPO/webui/overlays/enter-newline.js" "$REPO/webui/overlays/loader.html" "$BASE/"
+   "$REPO/webui/overlays/polyfills.js" "$REPO/webui/overlays/enter-newline.js" \
+   "$REPO/webui/overlays/loader.html" "$BASE/"
 mkdir -p "$BASE/oc-mobile"
 cp "$REPO/webui/overlays/oc-mobile/changelog-empty-01.json" "$BASE/oc-mobile/"
 

@@ -14,7 +14,8 @@ App identity: name `OpenCode`, package `com.opencode`. Version comes from
 - `app/native/oc_compat.c` — `liboc_compat.so`, the `close_range(2)`
   shim (see below), built from source by `tools/build-native.sh`.
 - `webui/overlays/` — our web additions: `mobile.css`, `mobile.js`,
-  `enter-newline.js`, `loader.html`, `oc-mobile/changelog-empty-01.json`.
+  `polyfills.js`, `enter-newline.js`, `loader.html`,
+  `oc-mobile/changelog-empty-01.json`.
 - `webui/tools/` — archive extractor + deterministic patch script.
 - `webui/MANIFEST.sha256` — pinned upstream snapshot (1690 files).
 - `rust/bun-pty` — submodule (sursaone/bun-pty, pinned commit in

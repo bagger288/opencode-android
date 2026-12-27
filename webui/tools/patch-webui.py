@@ -5,6 +5,8 @@
 2. <changelog-bundle>.js: point the changelog fetch at our local
    oc-mobile/changelog-empty-01.json (assert single occurrence
    tree-wide; upstream moves this URL between bundles on redeploys).
+3. module workers: import /polyfills.js so older WebViews get the same
+   compatibility shims as the main page.
 
 Usage: patch-webui.py <webui-dir>
 """
@@ -26,6 +28,7 @@ def patch_index():
     assert s.count(anchor) == 1, 'index.html anchor ambiguous!'
     inject = (anchor
               + '\n    <link rel="stylesheet" href="/mobile.css" />'
+              + '\n    <script src="/polyfills.js"></script>'
               + '\n    <script src="/enter-newline.js"></script>'
               + '\n    <script src="/mobile.js"></script>')
     open(p, 'w').write(s.replace(anchor, inject))
@@ -50,6 +53,26 @@ def patch_changelog():
     print('patched', p.split('/')[-1])
 
 
+def patch_workers():
+    patterns = (
+        '_assets/document.worker-*.js',
+        '_assets/markdown.worker-*.js',
+        '_assets/presentation.worker-*.js',
+        '_assets/spreadsheet.worker-*.js',
+        '_assets/worker-DGh4IHbq.js',
+    )
+    prefix = b'import "/polyfills.js";\n'
+    for pattern in patterns:
+        hits = glob.glob(ROOT + '/' + pattern)
+        assert len(hits) == 1, f'worker entry not unique for {pattern}: {hits}'
+        for p in hits:
+            body = open(p, 'rb').read()
+            assert not body.startswith(prefix), f'worker already patched: {p}'
+            open(p, 'wb').write(prefix + body)
+            print('patched worker', p.split('/')[-1])
+
+
 patch_index()
 patch_changelog()
+patch_workers()
 print('OK')

@@ -61,9 +61,9 @@
   server with SIGSYS at startup; the kernel policy is inherited across
   execve, so the call is intercepted in userspace instead. All other
   syscalls are forwarded untouched. Ours, MIT.
-- `webui/overlays/` — mobile.css, mobile.js, enter-newline.js, loader.html,
-  oc-mobile/changelog-empty-01.json; index.html patch + changelog rewrite
-  applied deterministically by webui/tools.
+- `webui/overlays/` - mobile.css, mobile.js, polyfills.js, enter-newline.js,
+  loader.html, oc-mobile/changelog-empty-01.json; index/changelog/worker
+  patches applied deterministically by webui/tools.
 - `rust/stub-serial/` — minimal `serial` crate stub (Android has no serial
   ports; rust-pty never uses that backend). MIT, ours.
 - `rust/bun-pty.patch` — relativized `[patch.crates-io]` to the stub.
