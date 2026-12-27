@@ -32,7 +32,16 @@ else
     NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
     [ -x "$NDK_BIN/aarch64-linux-android28-clang" ] \
         || { echo "NDK linker not found in $NDK_BIN" >&2; exit 1; }
-    rustup target add aarch64-linux-android
+    # CI may restore the target stdlib from cache without rustup's component
+    # metadata; rustup target add would then abort on existing files. Skip it
+    # when the cached sysroot is already usable.
+    SYSROOT="$(rustc --print sysroot)"
+    TARGET_LIB="$SYSROOT/lib/rustlib/aarch64-linux-android/lib"
+    if ! ls "$TARGET_LIB"/libstd-*.rlib >/dev/null 2>&1; then
+        rm -rf "$SYSROOT/lib/rustlib/aarch64-linux-android" \
+               "$SYSROOT/lib/rustlib/manifest-rust-std-aarch64-linux-android"
+        rustup target add aarch64-linux-android
+    fi
     export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDK_BIN/aarch64-linux-android28-clang"
     TARGET_ARGS="--target aarch64-linux-android"
     LIB_OUT="target/aarch64-linux-android/release/librust_pty.so"
